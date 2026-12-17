@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>おトイレ先生の俺が主役ダンジョン</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --neon-cyan: #22d3ee;
+      --neon-gold: #facc15;
+      --neon-pink: #f472b6;
+      --neon-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      font-family: 'DotGothic16', 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .neon-border {
+      border: 2px solid var(--neon-cyan);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.35), inset 0 0 8px rgba(34, 211, 238, 0.15);
+    }
+
+    .neon-border-gold {
+      border: 2px solid var(--neon-gold);
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+    }
+
+    .game-btn {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid var(--neon-cyan);
+      color: #f8fafc;
+      box-shadow: 0 4px 0 #0891b2, 0 0 10px rgba(34, 211, 238, 0.3);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .game-btn:active, .game-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0891b2, 0 0 6px rgba(34, 211, 238, 0.5);
+    }
+
+    .spin-btn {
+      background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+      border: 2px solid var(--neon-gold);
+      box-shadow: 0 4px 0 #451a03, 0 0 14px rgba(250, 204, 21, 0.5);
+    }
+
+    .spin-btn:active, .spin-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #451a03;
+    }
+
+    .spin-btn:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.8);
+      cursor: not-allowed;
+    }
+
+    #canvas-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    @keyframes cutinSlide {
+      0% { transform: translateX(-110%) skewX(-12deg); opacity: 0; }
+      15% { transform: translateX(0%) skewX(-12deg); opacity: 1; }
+      80% { transform: translateX(0%) skewX(-12deg); opacity: 1; }
+      100% { transform: translateX(110%) skewX(-12deg); opacity: 0; }
+    }
+
+    .cutin-active {
+      animation: cutinSlide 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(-28px); opacity: 0; }
+    }
+
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(4px);
+    }
+
+    .dropzone {
+      border: 2px dashed #475569;
+      transition: all 0.2s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--neon-cyan);
+      background: rgba(34, 211, 238, 0.12);
+    }
+
+    .dpad-btn {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 上部HUD -->
+  <header class="w-full px-2 py-1.5 sm:px-4 sm:py-2 bg-slate-900/95 border-b-2 border-cyan-400/50 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2 sm:gap-4 flex-1 min-w-[200px]">
+      <div class="bg-slate-800 border border-yellow-400 rounded-lg px-2 py-0.5 text-center">
+        <div class="text-[10px] text-yellow-300 leading-none">FLOOR</div>
+        <div id="hud-floor" class="text-sm sm:text-base font-bold text-white leading-tight">B1F</div>
+      </div>
+
+      <!-- HPバー -->
+      <div class="flex-1 max-w-[140px] sm:max-w-[180px]">
+        <div class="flex justify-between text-[10px] sm:text-xs mb-0.5">
+          <span class="text-rose-400 font-bold">HP</span>
+          <span id="hud-hp-text" class="text-white">100/100</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+          <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- SPゲージ (高速スピン) -->
+      <div class="flex-1 max-w-[120px] sm:max-w-[160px]">
+        <div class="flex justify-between text-[10px] sm:text-xs mb-0.5">
+          <span class="text-yellow-400 font-bold">SP(スピン)</span>
+          <span id="hud-sp-text" class="text-white">100%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+          <div id="hud-sp-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="hidden sm:flex items-center gap-3 text-xs bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
+        <span>LV <b id="hud-lv" class="text-cyan-300">1</b></span>
+        <span>ATK <b id="hud-atk" class="text-orange-300">15</b></span>
+        <span>SCORE <b id="hud-score" class="text-yellow-300">0</b></span>
+      </div>
+      <div class="flex sm:hidden items-center gap-2 text-[11px] bg-slate-800/80 px-2 py-1 rounded border border-slate-700">
+        <span>LV<b id="hud-lv-m" class="text-cyan-300">1</b></span>
+        <span>SC<b id="hud-score-m" class="text-yellow-300">0</b></span>
+      </div>
+
+      <button id="btn-mute" class="p-1.5 sm:px-2.5 sm:py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs hover:border-cyan-400 transition" title="ミュート切替">
+        🔊
+      </button>
+      <button id="btn-open-audio" class="px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-cyan-950 border border-cyan-400 text-cyan-200 text-[11px] sm:text-xs font-bold hover:bg-cyan-900 transition shadow-[0_0_8px_rgba(34,211,238,0.4)]">
+        🔊 音声設定 / MP4・MP3を読み込む
+      </button>
+    </div>
+  </header>
+
+  <!-- ゲームメインエリア -->
+  <div id="canvas-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 現在のセリフ吹き出し -->
+    <div id="speech-bubble" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 max-w-[92%] sm:max-w-[70%] bg-slate-900/95 neon-border-gold rounded-xl px-4 py-2 text-center shadow-2xl transition-all duration-200 opacity-0 z-10">
+      <div class="text-[10px] text-yellow-400 tracking-wider mb-0.5">おトイレ先生</div>
+      <div id="speech-text" class="text-sm sm:text-lg font-bold text-white whitespace-nowrap overflow-hidden text-ellipsis">俺は主役だよ、主役！</div>
+    </div>
+
+    <!-- 必殺技/ボス カットイン -->
+    <div id="cutin-banner" class="pointer-events-none absolute inset-x-0 top-1/3 flex items-center justify-center opacity-0 z-30">
+      <div class="w-full max-w-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 py-3 px-6 border-y-4 border-white shadow-[0_0_30px_rgba(250,204,21,0.9)] flex items-center justify-center gap-3">
+        <span class="text-3xl">🌪️</span>
+        <span id="cutin-text" class="text-xl sm:text-3xl font-black tracking-widest">俺の高速スピンで！</span>
+        <span class="text-3xl">🚽</span>
+      </div>
+    </div>
+
+    <!-- タイトルオーバーレイ -->
+    <div id="title-overlay" class="absolute inset-0 modal-backdrop flex flex-col items-center justify-center p-4 z-40">
+      <div class="max-w-lg w-full bg-slate-900/95 neon-border rounded-2xl p-6 text-center shadow-2xl">
+        <div class="inline-block bg-yellow-400 text-slate-950 text-xs font-black px-3 py-0.5 rounded-full mb-2">
+          コミカル見下ろしダンジョンRPG
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-yellow-300 to-pink-300 mb-2 leading-tight">
+          おトイレ先生の<br />俺が主役ダンジョン
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 mb-4">
+          「俺は主役だよ、主役！」<br />
+          暴走家電やうんこモンスターを蹴散らし、全3階＋ボスフロアを制覇せよ！
+        </p>
+
+        <div class="grid grid-cols-2 gap-2 text-[11px] sm:text-xs text-left bg-slate-800/80 p-3 rounded-xl border border-slate-700 mb-5">
+          <div><b class="text-cyan-300">移動:</b> WASD / 矢印 / パッド</div>
+          <div><b class="text-cyan-300">通常攻撃:</b> Space / 攻撃ボタン</div>
+          <div><b class="text-yellow-300">高速スピン:</b> E / Shift / SPボタン</div>
+          <div><b class="text-pink-300">音声:</b> 右上からMP4/MP3読込可</div>
+        </div>
+
+        <button id="btn-start" class="w-full py-3 rounded-xl game-btn text-lg font-black text-yellow-300 tracking-widest">
+          ▶ ゲームスタート
+        </button>
+      </div>
+    </div>
+
+    <!-- ゲームオーバー / クリア オーバーレイ -->
+    <div id="result-overlay" class="hidden absolute inset-0 modal-backdrop flex flex-col items-center justify-center p-4 z-40">
+      <div class="max-w-md w-full bg-slate-900/95 neon-border-gold rounded-2xl p-6 text-center shadow-2xl">
+        <div id="result-icon" class="text-5xl mb-2">💀</div>
+        <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-yellow-300 mb-2">ゲームオーバー</h2>
+        <p id="result-quote" class="text-sm sm:text-base text-cyan-200 mb-4 font-bold">「燃えちゃった俺」</p>
+        <div class="bg-slate-800 rounded-xl p-3 mb-5 border border-slate-700 text-sm space-y-1">
+          <div>到達フロア: <b id="res-floor" class="text-white">B1F</b></div>
+          <div>最終レベル: <b id="res-lv" class="text-cyan-300">1</b></div>
+          <div>スコア: <b id="res-score" class="text-yellow-300">0</b></div>
+        </div>
+        <button id="btn-retry" class="w-full py-3 rounded-xl game-btn text-base font-black text-white">
+          🔄 もう一度主役になる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モバイル/タッチ操作パッド -->
+  <footer class="w-full px-3 py-2 bg-slate-900/95 border-t-2 border-cyan-400/40 flex items-center justify-between gap-2 z-20 shrink-0 sm:py-2.5">
+    <!-- 十字キー -->
+    <div class="flex flex-col items-center gap-1">
+      <button data-dir="up" class="game-btn dpad-btn">▲</button>
+      <div class="flex items-center gap-1">
+        <button data-dir="left" class="game-btn dpad-btn">◀</button>
+        <button data-dir="down" class="game-btn dpad-btn">▼</button>
+        <button data-dir="right" class="game-btn dpad-btn">▶</button>
+      </div>
+    </div>
+
+    <!-- 中央ヒント（PC向け） -->
+    <div class="hidden md:flex flex-col items-center text-xs text-slate-400 gap-1">
+      <div>移動: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-white">WASD / 矢印</kbd></div>
+      <div>攻撃: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-white">Space</kbd> / 必殺技: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-yellow-300">E / Shift</kbd></div>
+    </div>
+
+    <!-- アクションボタン -->
+    <div class="flex items-center gap-2.5 sm:gap-3">
+      <button id="btn-attack" class="game-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center font-bold border-cyan-400">
+        <span class="text-xl sm:text-2xl">👊</span>
+        <span class="text-[10px] sm:text-xs">攻撃</span>
+      </button>
+      <button id="btn-spin" class="spin-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center font-bold text-yellow-100">
+        <span class="text-xl sm:text-2xl">🌪️</span>
+        <span class="text-[10px] sm:text-xs">高速スピン</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- カスタム音声設定モーダル -->
+  <div id="audio-modal" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50">
+    <div class="max-w-md w-full bg-slate-900 neon-border rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-black text-cyan-300">🔊 カスタム音声設定</h3>
+        <button id="btn-close-audio" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+        端末にある動画（MP4等）や音声（MP3/WAV等）をドラッグ＆ドロップまたは選択すると、BGMやボイス集としてゲーム内で即座に再生されます！未読み込み時は内蔵チップチューンが鳴ります。
+      </p>
+
+      <!-- BGMドロップゾーン -->
+      <div id="drop-bgm" class="dropzone rounded-xl p-3 mb-3 text-center cursor-pointer">
+        <div class="text-sm font-bold text-yellow-300 mb-1">🎵 BGM用 (video_1.mp4 / MP3)</div>
+        <div id="bgm-status" class="text-[11px] text-slate-400 mb-2">現在: 内蔵チップチューンBGM</div>
+        <label class="inline-block px-3 py-1 bg-slate-800 border border-slate-600 rounded-lg text-xs cursor-pointer hover:border-yellow-400">
+          ファイルを選択
+          <input id="input-bgm" type="file" accept="audio/*,video/*" class="hidden" />
+        </label>
+        <div class="mt-2 flex items-center justify-center gap-2">
+          <span class="text-[10px] text-slate-400">音量</span>
+          <input id="vol-bgm" type="range" min="0" max="1" step="0.05" value="0.5" class="w-32 accent-yellow-400" />
+        </div>
+      </div>
+
+      <!-- ボイスドロップゾーン -->
+      <div id="drop-voice" class="dropzone rounded-xl p-3 mb-4 text-center cursor-pointer">
+        <div class="text-sm font-bold text-pink-300 mb-1">🗣️ ボイス集用 (video_2.mp4 / MP3)</div>
+        <div id="voice-status" class="text-[11px] text-slate-400 mb-2">現在: 未読み込み（セリフ出現音で代用）</div>
+        <label class="inline-block px-3 py-1 bg-slate-800 border border-slate-600 rounded-lg text-xs cursor-pointer hover:border-pink-400">
+          ファイルを選択
+          <input id="input-voice" type="file" accept="audio/*,video/*" class="hidden" />
+        </label>
+        <div class="mt-2 flex items-center justify-center gap-2">
+          <span class="text-[10px] text-slate-400">音量</span>
+          <input id="vol-voice" type="range" min="0" max="1" step="0.05" value="0.85" class="w-32 accent-pink-400" />
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btn-test-voice" class="flex-1 py-2 rounded-lg bg-pink-950 border border-pink-400 text-pink-200 text-xs font-bold hover:bg-pink-900">
+          テスト再生（ボイス）
+        </button>
+        <button id="btn-reset-audio" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 text-xs hover:bg-slate-700">
+          リセット
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * おトイレ先生の俺が主役ダンジョン
+     * 1ファイル完結・カスタムオーディオ対応・Web Audio APIチップチューン標準搭載
+     */
+
+    // --- セリフ集（要件準拠） ---
+    const QUOTES = {
+      start: ["俺は主役だよ、主役！", "これが俺の理想"],
+      attack: ["今拳で行ったわ", "俺は主役だよ、主役！"],
+      spin: ["俺の高速スピンで！"],
+      damage: ["燃えちゃった俺", "俺の嫁いじるな", "お前ら俺を雑に使うな"],
+      heal: ["俺にベッドをください"],
+      food: ["食べないと俺頭働かないもん"],
+      kill: ["時代はやっぱ俺だ", "イケメンフェイスでしかないだろう俺の顔が"],
+      levelup: ["明日仕事休むわ俺。お前ら出勤確定な"],
+      boss: ["お前ら、俺の恋に惚れちゃった？"],
+      clear: ["俺はお前らの味方だよ", "時代はやっぱ俺だ"]
+    };
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // --- サウンドマネージャー (Web Audio API + カスタムMP4/MP3) ---
+    const SoundManager = {
+      ctx: null,
+      muted: false,
+      bgmTimer: null,
+      bgmStep: 0,
+      customBgmEl: null,
+      customVoiceEl: null,
+      bgmVolume: 0.5,
+      voiceVolume: 0.85,
+      voiceDuration: 0,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      setMuted(m) {
+        this.muted = m;
+        if (this.customBgmEl) this.customBgmEl.muted = m;
+        if (this.customVoiceEl) this.customVoiceEl.muted = m;
+      },
+
+      loadCustomBgm(file) {
+        if (this.customBgmEl) {
+          this.customBgmEl.pause();
+          URL.revokeObjectURL(this.customBgmEl.src);
+        }
+        const url = URL.createObjectURL(file);
+        const audio = document.createElement('video');
+        audio.src = url;
+        audio.loop = true;
+        audio.volume = this.bgmVolume;
+        audio.muted = this.muted;
+        audio.playsInline = true;
+        this.customBgmEl = audio;
+        this.stopChipBgm();
+        audio.play().catch(() => {});
+        return file.name;
+      },
+
+      loadCustomVoice(file) {
+        if (this.customVoiceEl) {
+          this.customVoiceEl.pause();
+          URL.revokeObjectURL(this.customVoiceEl.src);
+        }
+        const url = URL.createObjectURL(file);
+        const audio = document.createElement('video');
+        audio.src = url;
+        audio.volume = this.voiceVolume;
+        audio.muted = this.muted;
+        audio.playsInline = true;
+        audio.addEventListener('loadedmetadata', () => {
+          this.voiceDuration = audio.duration || 0;
+        });
+        this.customVoiceEl = audio;
+        return file.name;
+      },
+
+      resetCustom() {
+        if (this.customBgmEl) {
+          this.customBgmEl.pause();
+          URL.revokeObjectURL(this.customBgmEl.src);
+          this.customBgmEl = null;
+        }
+        if (this.customVoiceEl) {
+          this.customVoiceEl.pause();
+          URL.revokeObjectURL(this.customVoiceEl.src);
+          this.customVoiceEl = null;
+          this.voiceDuration = 0;
+        }
+      },
+
+      playRandomVoiceSnippet() {
+        if (this.muted) return;
+        if (this.customVoiceEl && this.voiceDuration > 1) {
+          try {
+            const maxStart = Math.max(0, this.voiceDuration - 2.5);
+            const start = Math.random() * maxStart;
+            this.customVoiceEl.currentTime = start;
+            this.customVoiceEl.volume = this.voiceVolume;
+            this.customVoiceEl.play().catch(() => {});
+            clearTimeout(this._voiceStopTimer);
+            this._voiceStopTimer = setTimeout(() => {
+              if (this.customVoiceEl) this.customVoiceEl.pause();
+            }, 2200);
+            return;
+          } catch (e) {}
+        }
+        this.playSfx('quote');
+      },
+
+      startBgm() {
+        this.init();
+        if (this.customBgmEl) {
+          this.customBgmEl.volume = this.bgmVolume;
+          this.customBgmEl.muted = this.muted;
+          this.customBgmEl.play().catch(() => {});
+          return;
+        }
+        this.startChipBgm();
+      },
+
+      startChipBgm() {
+        if (this.bgmTimer) return;
+        // ダンジョン風チップチューンメロディ
+        const melody = [
+          293.66, 0, 349.23, 0, 440.00, 0, 392.00, 349.23,
+          329.63, 0, 293.66, 0, 261.63, 0, 293.66, 0,
+          440.00, 0, 523.25, 0, 587.33, 0, 523.25, 440.00,
+          392.00, 0, 349.23, 0, 329.63, 392.00, 440.00, 0
+        ];
+        const bass = [
+          146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 146.83, 146.83
+        ];
+
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+          if (this.customBgmEl) return;
+
+          const now = this.ctx.currentTime;
+          const note = melody[this.bgmStep % melody.length];
+          if (note > 0) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(note, now);
+            gain.gain.setValueAtTime(0.03 * this.bgmVolume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          }
+
+          if (this.bgmStep % 4 === 0) {
+            const bNote = bass[Math.floor(this.bgmStep / 4) % bass.length];
+            const bOsc = this.ctx.createOscillator();
+            const bGain = this.ctx.createGain();
+            bOsc.type = 'triangle';
+            bOsc.frequency.setValueAtTime(bNote, now);
+            bGain.gain.setValueAtTime(0.06 * this.bgmVolume, now);
+            bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            bOsc.connect(bGain);
+            bGain.connect(this.ctx.destination);
+            bOsc.start(now);
+            bOsc.stop(now + 0.26);
+          }
+
+          this.bgmStep++;
+        }, 160);
+      },
+
+      stopChipBgm() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      },
+
+      playSfx(type) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === 'attack') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now); osc.stop(now + 0.09);
+        } else if (type === 'spin') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.linearRampToValueAtTime(660, now + 0.15);
+          osc.frequency.linearRampToValueAtTime(200, now + 0.35);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.start(now); osc.stop(now + 0.36);
+        } else if (type === 'damage') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(130, now);
+          osc.frequency.linearRampToValueAtTime(60, now + 0.15);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'item') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.07);
+          osc.frequency.setValueAtTime(783.99, now + 0.14);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now); osc.stop(now + 0.26);
+        } else if (type === 'levelup') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554.37, now + 0.08);
+          osc.frequency.setValueAtTime(659.25, now + 0.16);
+          osc.frequency.setValueAtTime(880, now + 0.24);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now); osc.stop(now + 0.43);
+        } else if (type === 'quote') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(600, now);
+          osc.frequency.setValueAtTime(850, now + 0.05);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'stairs') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(900, now + 0.3);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now); osc.stop(now + 0.33);
+        }
+      }
+    };
+
+    // --- UIヘルパー ---
+    let speechTimer = null;
+    function sayQuote(text, withCutin = false, playVoice = true) {
+      const bubble = document.getElementById('speech-bubble');
+      const speechText = document.getElementById('speech-text');
+      speechText.textContent = `「${text}」`;
+      bubble.style.opacity = '1';
+      clearTimeout(speechTimer);
+      speechTimer = setTimeout(() => {
+        bubble.style.opacity = '0';
+      }, 2400);
+
+      if (playVoice) SoundManager.playRandomVoiceSnippet();
+
+      if (withCutin) {
+        const banner = document.getElementById('cutin-banner');
+        const cutinText = document.getElementById('cutin-text');
+        cutinText.textContent = text;
+        banner.classList.remove('cutin-active');
+        void banner.offsetWidth; // reflow
+        banner.classList.add('cutin-active');
+      }
+    }
+
+    // --- ゲーム定数と状態 ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const TILE_SIZE = 44;
+    const MAP_W = 21;
+    const MAP_H = 15;
+
+    const TILE = {
+      FLOOR: 0,
+      WALL: 1,
+      STAIRS: 2
+    };
+
+    let state = 'title'; // title, playing, gameover, clear
+    let floor = 1;
+    const MAX_FLOORS = 4; // 1-3階 + 4階ボスフロア
+    let map = [];
+    let enemies = [];
+    let items = [];
+    let floatingTexts = [];
+    let particles = [];
+    let screenShake = 0;
+
+    const player = {
+      x: 0, y: 0,
+      vx: 0, vy: 0,
+      dirX: 1, dirY: 0,
+      radius: 15,
+      speed: 190,
+      hp: 100, maxHp: 100,
+      sp: 100, maxSp: 100,
+      atk: 16,
+      lv: 1, exp: 0, nextExp: 40,
+      score: 0,
+      attackTimer: 0,
+      attackCooldown: 0,
+      spinTimer: 0,
+      invTimer: 0
+    };
+
+    const keys = {};
+    const touchDir = { up: false, down: false, left: false, right: false };
+
+    // --- マップ生成 ---
+    function generateFloor(fl) {
+      map = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(TILE.WALL));
+      enemies = [];
+      items = [];
+      particles = [];
+      floatingTexts = [];
+
+      if (fl === MAX_FLOORS) {
+        // ボスフロア（広い闘技場）
+        for (let y = 1; y < MAP_H - 1; y++) {
+          for (let x = 1; x < MAP_W - 1; x++) {
+            map[y][x] = TILE.FLOOR;
+          }
+        }
+        // 四隅に柱
+        const pillars = [[4,4],[16,4],[4,10],[16,10]];
+        pillars.forEach(([px, py]) => map[py][px] = TILE.WALL);
+
+        player.x = 3 * TILE_SIZE + TILE_SIZE / 2;
+        player.y = Math.floor(MAP_H / 2) * TILE_SIZE + TILE_SIZE / 2;
+
+        // ボス出現
+        enemies.push({
+          type: 'boss',
+          emoji: '👑',
+          name: '黄金の暴走便器王',
+          x: (MAP_W - 5) * TILE_SIZE + TILE_SIZE / 2,
+          y: Math.floor(MAP_H / 2) * TILE_SIZE + TILE_SIZE / 2,
+          radius: 26,
+          hp: 260, maxHp: 260,
+          atk: 20,
+          speed: 78,
+          exp: 200,
+          score: 1000,
+          hitTimer: 0
+        });
+        items.push({ type: 'bed', emoji: '🛏️', x: 6 * TILE_SIZE + 22, y: 3 * TILE_SIZE + 22 });
+        items.push({ type: 'food', emoji: '🍜', x: 6 * TILE_SIZE + 22, y: (MAP_H - 4) * TILE_SIZE + 22 });
+
+        sayQuote(pickRandom(QUOTES.boss), true, true);
+        return;
+      }
+
+      // 通常フロア：ランダムウォークで通路を掘る
+      let cx = 2, cy = 2;
+      map[cy][cx] = TILE.FLOOR;
+      const rooms = [];
+      for (let i = 0; i < 6; i++) {
+        const rw = 3 + Math.floor(Math.random() * 4);
+        const rh = 3 + Math.floor(Math.random() * 3);
+        const rx = 1 + Math.floor(Math.random() * (MAP_W - rw - 2));
+        const ry = 1 + Math.floor(Math.random() * (MAP_H - rh - 2));
+        for (let y = ry; y < ry + rh; y++) {
+          for (let x = rx; x < rx + rw; x++) {
+            map[y][x] = TILE.FLOOR;
+          }
+        }
+        rooms.push({ cx: rx + Math.floor(rw / 2), cy: ry + Math.floor(rh / 2) });
+      }
+      // 部屋同士を通路で繋ぐ
+      for (let i = 1; i < rooms.length; i++) {
+        let x1 = rooms[i - 1].cx, y1 = rooms[i - 1].cy;
+        const x2 = rooms[i].cx, y2 = rooms[i].cy;
+        while (x1 !== x2) {
+          map[y1][x1] = TILE.FLOOR;
+          x1 += x2 > x1 ? 1 : -1;
+        }
+        while (y1 !== y2) {
+          map[y1][x1] = TILE.FLOOR;
+          y1 += y2 > y1 ? 1 : -1;
+        }
+      }
+
+      const startRoom = rooms[0];
+      const endRoom = rooms[rooms.length - 1];
+      player.x = startRoom.cx * TILE_SIZE + TILE_SIZE / 2;
+      player.y = startRoom.cy * TILE_SIZE + TILE_SIZE / 2;
+      map[endRoom.cy][endRoom.cx] = TILE.STAIRS;
+
+      // 床タイル一覧
+      const floorTiles = [];
+      for (let y = 1; y < MAP_H - 1; y++) {
+        for (let x = 1; x < MAP_W - 1; x++) {
+          if (map[y][x] === TILE.FLOOR && (Math.abs(x - startRoom.cx) + Math.abs(y - startRoom.cy) > 3)) {
+            floorTiles.push({ x, y });
+          }
+        }
+      }
+
+      // 敵スポーン
+      const enemyTypes = [
+        { type: 'slime', emoji: '🟢', name: 'スライム', hp: 28 + fl * 10, atk: 8 + fl * 2, speed: 68, exp: 18, score: 80 },
+        { type: 'poop', emoji: '💩', name: 'うんこモンスター', hp: 36 + fl * 12, atk: 10 + fl * 2, speed: 62, exp: 22, score: 100 },
+        { type: 'desk', emoji: '🪑', name: '暴走机', hp: 45 + fl * 14, atk: 12 + fl * 3, speed: 55, exp: 28, score: 130 },
+        { type: 'pc', emoji: '🖥️', name: '暴走モニター', hp: 34 + fl * 10, atk: 13 + fl * 3, speed: 82, exp: 30, score: 150 },
+        { type: 'laptop', emoji: '💻', name: '暴走パソコン', hp: 40 + fl * 12, atk: 11 + fl * 3, speed: 75, exp: 26, score: 120 }
+      ];
+
+      const numEnemies = 5 + fl * 2;
+      for (let i = 0; i < numEnemies && floorTiles.length > 0; i++) {
+        const idx = Math.floor(Math.random() * floorTiles.length);
+        const t = floorTiles.splice(idx, 1)[0];
+        const et = pickRandom(enemyTypes);
+        enemies.push({
+          ...et,
+          x: t.x * TILE_SIZE + TILE_SIZE / 2,
+          y: t.y * TILE_SIZE + TILE_SIZE / 2,
+          radius: 16,
+          maxHp: et.hp,
+          hitTimer: 0
+        });
+      }
+
+      // アイテムスポーン
+      const itemPool = [
+        { type: 'bed', emoji: '🛏️' },
+        { type: 'food', emoji: '🍜' },
+        { type: 'chest', emoji: '🎁' },
+        { type: 'chest', emoji: '🎁' }
+      ];
+      itemPool.forEach(it => {
+        if (floorTiles.length === 0) return;
+        const idx = Math.floor(Math.random() * floorTiles.length);
+        const t = floorTiles.splice(idx, 1)[0];
+        items.push({
+          ...it,
+          x: t.x * TILE_SIZE + TILE_SIZE / 2,
+          y: t.y * TILE_SIZE + TILE_SIZE / 2
+        });
+      });
+    }
+
+    function resetGame() {
+      floor = 1;
+      player.hp = 100;
+      player.maxHp = 100;
+      player.sp = 100;
+      player.maxSp = 100;
+      player.atk = 16;
+      player.lv = 1;
+      player.exp = 0;
+      player.nextExp = 40;
+      player.score = 0;
+      player.attackTimer = 0;
+      player.attackCooldown = 0;
+      player.spinTimer = 0;
+      player.invTimer = 0;
+
+      generateFloor(floor);
+      updateHud();
+      state = 'playing';
+      document.getElementById('title-overlay').classList.add('hidden');
+      document.getElementById('result-overlay').classList.add('hidden');
+      SoundManager.startBgm();
+      sayQuote(pickRandom(QUOTES.start), true, true);
+    }
+
+    // --- 衝突判定 ---
+    function isWallAt(px, py, radius) {
+      const points = [
+        [px - radius, py - radius],
+        [px + radius, py - radius],
+        [px - radius, py + radius],
+        [px + radius, py + radius]
+      ];
+      for (const [x, y] of points) {
+        const tx = Math.floor(x / TILE_SIZE);
+        const ty = Math.floor(y / TILE_SIZE);
+        if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return true;
+        if (map[ty][tx] === TILE.WALL) return true;
+      }
+      return false;
+    }
+
+    function addFloatingText(x, y, text, color = '#ffffff') {
+      floatingTexts.push({ x, y, text, color, life: 0.75 });
+    }
+
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 110;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color,
+          life: 0.35 + Math.random() * 0.2,
+          size: 3 + Math.random() * 4
+        });
+      }
+    }
+
+    // --- アクション ---
+    function doAttack() {
+      if (state !== 'playing' || player.attackCooldown > 0) return;
+      player.attackTimer = 0.18;
+      player.attackCooldown = 0.28;
+      SoundManager.playSfx('attack');
+
+      const reach = 42;
+      const hx = player.x + player.dirX * reach;
+      const hy = player.y + player.dirY * reach;
+
+      let hitAny = false;
+      enemies.forEach(en => {
+        const dist = Math.hypot(en.x - hx, en.y - hy);
+        if (dist <= en.radius + 26) {
+          damageEnemy(en, player.atk);
+          hitAny = true;
+        }
+      });
+
+      if (hitAny && Math.random() < 0.28) {
+        sayQuote(pickRandom(QUOTES.attack), false, false);
+      }
+    }
+
+    function doSpin() {
+      if (state !== 'playing' || player.sp < 40 || player.spinTimer > 0) return;
+      player.sp = Math.max(0, player.sp - 40);
+      player.spinTimer = 0.55;
+      screenShake = 8;
+      SoundManager.playSfx('spin');
+      sayQuote(pickRandom(QUOTES.spin), true, true);
+      spawnParticles(player.x, player.y, '#facc15', 18);
+
+      const spinRange = 88;
+      enemies.forEach(en => {
+        const dist = Math.hypot(en.x - player.x, en.y - player.y);
+        if (dist <= en.radius + spinRange) {
+          damageEnemy(en, Math.floor(player.atk * 2.1));
+        }
+      });
+      updateHud();
+    }
+
+    function damageEnemy(en, dmg) {
+      en.hp -= dmg;
+      en.hitTimer = 0.15;
+      const ang = Math.atan2(en.y - player.y, en.x - player.x);
+      const nx = en.x + Math.cos(ang) * 14;
+      const ny = en.y + Math.sin(ang) * 14;
+      if (!isWallAt(nx, ny, en.radius - 2)) {
+        en.x = nx;
+        en.y = ny;
+      }
+      addFloatingText(en.x, en.y - en.radius, `-${dmg}`, '#facc15');
+      spawnParticles(en.x, en.y, '#fb7185', 6);
+
+      if (en.hp <= 0) {
+        player.score += en.score;
+        player.exp += en.exp;
+        spawnParticles(en.x, en.y, '#22d3ee', 12);
+
+        if (en.type === 'boss') {
+          enemies = enemies.filter(e => e !== en);
+          victory();
+          return;
+        }
+
+        if (Math.random() < 0.35) {
+          sayQuote(pickRandom(QUOTES.kill), false, true);
+        }
+
+        // レベルアップ判定
+        if (player.exp >= player.nextExp) {
+          player.exp -= player.nextExp;
+          player.lv++;
+          player.nextExp = Math.floor(player.nextExp * 1.35);
+          player.maxHp += 20;
+          player.hp = player.maxHp;
+          player.atk += 5;
+          SoundManager.playSfx('levelup');
+          sayQuote(pickRandom(QUOTES.levelup), true, true);
+          addFloatingText(player.x, player.y - 24, `LV UP!`, '#22d3ee');
+        }
+      }
+      enemies = enemies.filter(e => e.hp > 0);
+      updateHud();
+    }
+
+    function damagePlayer(dmg) {
+      if (player.invTimer > 0 || state !== 'playing') return;
+      player.hp = Math.max(0, player.hp - dmg);
+      player.invTimer = 0.85;
+      screenShake = 6;
+      SoundManager.playSfx('damage');
+      addFloatingText(player.x, player.y - 20, `-${dmg}`, '#ef4444');
+      spawnParticles(player.x, player.y, '#ef4444', 10);
+
+      if (Math.random() < 0.45 || player.hp < player.maxHp * 0.3) {
+        sayQuote(pickRandom(QUOTES.damage), false, true);
+      }
+
+      updateHud();
+      if (player.hp <= 0) {
+        gameOver();
+      }
+    }
+
+    function gameOver() {
+      state = 'gameover';
+      document.getElementById('result-icon').textContent = '💀';
+      document.getElementById('result-title').textContent = 'ゲームオーバー';
+      document.getElementById('result-quote').textContent = `「${pickRandom(QUOTES.damage)}」`;
+      document.getElementById('res-floor').textContent = `B${floor}F`;
+      document.getElementById('res-lv').textContent = player.lv;
+      document.getElementById('res-score').textContent = player.score;
+      document.getElementById('result-overlay').classList.remove('hidden');
+    }
+
+    function victory() {
+      state = 'clear';
+      player.score += 2000;
+      updateHud();
+      SoundManager.playSfx('levelup');
+      sayQuote(pickRandom(QUOTES.clear), true, true);
+      document.getElementById('result-icon').textContent = '🏆';
+      document.getElementById('result-title').textContent = 'ダンジョン制覇！';
+      document.getElementById('result-quote').textContent = `「${pickRandom(QUOTES.clear)}」`;
+      document.getElementById('res-floor').textContent = 'CLEAR!';
+      document.getElementById('res-lv').textContent = player.lv;
+      document.getElementById('res-score').textContent = player.score;
+      document.getElementById('result-overlay').classList.remove('hidden');
+    }
+
+    function updateHud() {
+      document.getElementById('hud-floor').textContent = floor === MAX_FLOORS ? 'BOSS' : `B${floor}F`;
+      document.getElementById('hud-hp-text').textContent = `${player.hp}/${player.maxHp}`;
+      document.getElementById('hud-hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+      const spPct = Math.floor((player.sp / player.maxSp) * 100);
+      document.getElementById('hud-sp-text').textContent = `${spPct}%`;
+      document.getElementById('hud-sp-bar').style.width = `${spPct}%`;
+      document.getElementById('hud-lv').textContent = player.lv;
+      document.getElementById('hud-lv-m').textContent = player.lv;
+      document.getElementById('hud-atk').textContent = player.atk;
+      document.getElementById('hud-score').textContent = player.score;
+      document.getElementById('hud-score-m').textContent = player.score;
+      document.getElementById('btn-spin').disabled = player.sp < 40;
+    }
+
+    // --- ゲームループ ---
+    let lastTime = 0;
+    function loop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+      lastTime = timestamp;
+
+      if (state === 'playing') {
+        update(dt);
+      }
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt) {
+      // タイマー更新
+      if (player.attackTimer > 0) player.attackTimer -= dt;
+      if (player.attackCooldown > 0) player.attackCooldown -= dt;
+      if (player.spinTimer > 0) player.spinTimer -= dt;
+      if (player.invTimer > 0) player.invTimer -= dt;
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+
+      // SP自然回復
+      if (player.sp < player.maxSp) {
+        player.sp = Math.min(player.maxSp, player.sp + dt * 11);
+        updateHud();
+      }
+
+      // 移動入力
+      let mx = 0, my = 0;
+      if (keys['ArrowUp'] || keys['KeyW'] || touchDir.up) my -= 1;
+      if (keys['ArrowDown'] || keys['KeyS'] || touchDir.down) my += 1;
+      if (keys['ArrowLeft'] || keys['KeyA'] || touchDir.left) mx -= 1;
+      if (keys['ArrowRight'] || keys['KeyD'] || touchDir.right) mx += 1;
+
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len; my /= len;
+        player.dirX = mx;
+        player.dirY = my;
+
+        const nx = player.x + mx * player.speed * dt;
+        const ny = player.y + my * player.speed * dt;
+        if (!isWallAt(nx, player.y, player.radius)) player.x = nx;
+        if (!isWallAt(player.x, ny, player.radius)) player.y = ny;
+      }
+
+      // 階段チェック
+      const ptx = Math.floor(player.x / TILE_SIZE);
+      const pty = Math.floor(player.y / TILE_SIZE);
+      if (map[pty] && map[pty][ptx] === TILE.STAIRS) {
+        SoundManager.playSfx('stairs');
+        floor++;
+        player.score += 300;
+        generateFloor(floor);
+        updateHud();
+        return;
+      }
+
+      // アイテム取得
+      items = items.filter(it => {
+        if (Math.hypot(it.x - player.x, it.y - player.y) < player.radius + 18) {
+          SoundManager.playSfx('item');
+          if (it.type === 'bed') {
+            player.hp = player.maxHp;
+            addFloatingText(player.x, player.y - 20, 'HP全回復!', '#4ade80');
+            sayQuote(pickRandom(QUOTES.heal), false, true);
+          } else if (it.type === 'food') {
+            player.atk += 4;
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+            addFloatingText(player.x, player.y - 20, 'ATK+4!', '#fb923c');
+            sayQuote(pickRandom(QUOTES.food), false, true);
+          } else if (it.type === 'chest') {
+            player.score += 250;
+            addFloatingText(player.x, player.y - 20, '+250pt', '#facc15');
+          }
+          updateHud();
+          return false;
+        }
+        return true;
+      });
+
+      // 敵AI
+      enemies.forEach(en => {
+        if (en.hitTimer > 0) en.hitTimer -= dt;
+        const dx = player.x - en.x;
+        const dy = player.y - en.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 1 && dist < (en.type === 'boss' ? 500 : 280)) {
+          const ex = (dx / dist) * en.speed * dt;
+          const ey = (dy / dist) * en.speed * dt;
+          if (!isWallAt(en.x + ex, en.y, en.radius - 2)) en.x += ex;
+          if (!isWallAt(en.x, en.y + ey, en.radius - 2)) en.y += ey;
+        }
+
+        if (dist < en.radius + player.radius - 2) {
+          damagePlayer(en.atk);
+        }
+      });
+
+      // エフェクト更新
+      floatingTexts.forEach(ft => { ft.y -= dt * 32; ft.life -= dt; });
+      floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+      particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+      particles = particles.filter(p => p.life > 0);
+    }
+
+    // --- 描画 ---
+    function resizeCanvas() {
+      const container = document.getElementById('canvas-container');
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+
+    function render() {
+      ctx.save();
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // カメラ（プレイヤー中心 or 全体中央）
+      const mapPxW = MAP_W * TILE_SIZE;
+      const mapPxH = MAP_H * TILE_SIZE;
+      let camX = Math.floor(canvas.width / 2 - player.x);
+      let camY = Math.floor(canvas.height / 2 - player.y);
+
+      if (canvas.width >= mapPxW) camX = Math.floor((canvas.width - mapPxW) / 2);
+      if (canvas.height >= mapPxH) camY = Math.floor((canvas.height - mapPxH) / 2);
+
+      if (screenShake > 0) {
+        camX += (Math.random() - 0.5) * screenShake * 2;
+        camY += (Math.random() - 0.5) * screenShake * 2;
+      }
+
+      ctx.translate(camX, camY);
+
+      // タイル描画
+      for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+          const tx = x * TILE_SIZE;
+          const ty = y * TILE_SIZE;
+          const t = map[y] && map[y][x];
+          if (t === TILE.WALL) {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(tx + 2, ty + 2, TILE_SIZE - 4, TILE_SIZE - 10);
+            ctx.strokeStyle = '#0f172a';
+            ctx.strokeRect(tx, ty, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = (x + y) % 2 === 0 ? '#0f172a' : '#131d33';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+            if (t === TILE.STAIRS) {
+              ctx.fillStyle = '#22d3ee';
+              ctx.fillRect(tx + 6, ty + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+              ctx.font = '24px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('🪜', tx + TILE_SIZE / 2, ty + TILE_SIZE / 2);
+            }
+          }
+        }
+      }
+
+      // アイテム描画
+      ctx.font = '26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      items.forEach(it => {
+        ctx.fillText(it.emoji, it.x, it.y + Math.sin(performance.now() / 220) * 3);
+      });
+
+      // 敵描画
+      enemies.forEach(en => {
+        ctx.save();
+        if (en.hitTimer > 0) ctx.filter = 'brightness(2.5)';
+        ctx.font = en.type === 'boss' ? '44px sans-serif' : '28px sans-serif';
+        ctx.fillText(en.emoji, en.x, en.y);
+        ctx.restore();
+
+        // HPバー
+        const bw = en.type === 'boss' ? 56 : 30;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(en.x - bw / 2, en.y - en.radius - 10, bw, 5);
+        ctx.fillStyle = en.type === 'boss' ? '#facc15' : '#ef4444';
+        ctx.fillRect(en.x - bw / 2, en.y - en.radius - 10, bw * Math.max(0, en.hp / en.maxHp), 5);
+      });
+
+      // 高速スピンエフェクト
+      if (player.spinTimer > 0) {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(performance.now() / 40);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 72, 0, Math.PI * 1.6);
+        ctx.stroke();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, Math.PI, Math.PI * 2.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // プレイヤー描画（おトイレ先生）
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      if (player.invTimer > 0 && Math.floor(performance.now() / 80) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
+      }
+      if (player.spinTimer > 0) {
+        ctx.rotate(performance.now() / 35);
+      }
+      ctx.font = '32px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🚽', 0, 0);
+      ctx.restore();
+
+      // 通常攻撃エフェクト（パンチ）
+      if (player.attackTimer > 0) {
+        const px = player.x + player.dirX * 36;
+        const py = player.y + player.dirY * 36;
+        ctx.font = '26px sans-serif';
+        ctx.fillText('💥', px, py);
+      }
+
+      // パーティクル
+      particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+
+      // フローティングテキスト
+      ctx.font = 'bold 16px "DotGothic16", sans-serif';
+      floatingTexts.forEach(ft => {
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      });
+
+      ctx.restore();
+    }
+
+    // --- イベント登録 ---
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space') { e.preventDefault(); doAttack(); }
+      if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); doSpin(); }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    document.querySelectorAll('[data-dir]').forEach(btn => {
+      const dir = btn.dataset.dir;
+      const start = e => { e.preventDefault(); touchDir[dir] = true; btn.classList.add('pressed'); };
+      const end = e => { e.preventDefault(); touchDir[dir] = false; btn.classList.remove('pressed'); };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', end);
+      btn.addEventListener('pointerleave', end);
+      btn.addEventListener('pointercancel', end);
+    });
+
+    document.getElementById('btn-attack').addEventListener('pointerdown', e => { e.preventDefault(); doAttack(); });
+    document.getElementById('btn-spin').addEventListener('pointerdown', e => { e.preventDefault(); doSpin(); });
+    document.getElementById('btn-start').addEventListener('click', resetGame);
+    document.getElementById('btn-retry').addEventListener('click', resetGame);
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      SoundManager.setMuted(!SoundManager.muted);
+      document.getElementById('btn-mute').textContent = SoundManager.muted ? '🔇' : '🔊';
+    });
+
+    // カスタム音声モーダル
+    const audioModal = document.getElementById('audio-modal');
+    document.getElementById('btn-open-audio').addEventListener('click', () => {
+      SoundManager.init();
+      audioModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-audio').addEventListener('click', () => audioModal.classList.add('hidden'));
+
+    function bindDropzone(zoneId, inputId, statusId, type) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+      const status = document.getElementById(statusId);
+
+      const handleFile = file => {
+        if (!file) return;
+        SoundManager.init();
+        if (type === 'bgm') {
+          const name = SoundManager.loadCustomBgm(file);
+          status.textContent = `読込済: ${name}`;
+          status.className = 'text-[11px] text-emerald-400 mb-2 font-bold';
+        } else {
+          const name = SoundManager.loadCustomVoice(file);
+          status.textContent = `読込済: ${name}`;
+          status.className = 'text-[11px] text-emerald-400 mb-2 font-bold';
+        }
+      };
+
+      input.addEventListener('change', e => handleFile(e.target.files[0]));
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    bindDropzone('drop-bgm', 'input-bgm', 'bgm-status', 'bgm');
+    bindDropzone('drop-voice', 'input-voice', 'voice-status', 'voice');
+
+    document.getElementById('vol-bgm').addEventListener('input', e => {
+      SoundManager.bgmVolume = parseFloat(e.target.value);
+      if (SoundManager.customBgmEl) SoundManager.customBgmEl.volume = SoundManager.bgmVolume;
+    });
+    document.getElementById('vol-voice').addEventListener('input', e => {
+      SoundManager.voiceVolume = parseFloat(e.target.value);
+      if (SoundManager.customVoiceEl) SoundManager.customVoiceEl.volume = SoundManager.voiceVolume;
+    });
+    document.getElementById('btn-test-voice').addEventListener('click', () => {
+      SoundManager.init();
+      SoundManager.playRandomVoiceSnippet();
+    });
+    document.getElementById('btn-reset-audio').addEventListener('click', () => {
+      SoundManager.resetCustom();
+      document.getElementById('bgm-status').textContent = '現在: 内蔵チップチューンBGM';
+      document.getElementById('bgm-status').className = 'text-[11px] text-slate-400 mb-2';
+      document.getElementById('voice-status').textContent = '現在: 未読み込み（セリフ出現音で代用）';
+      document.getElementById('voice-status').className = 'text-[11px] text-slate-400 mb-2';
+      if (state === 'playing') SoundManager.startChipBgm();
+    });
+
+    // 初期化
+    window.onload = function () {
+      resizeCanvas();
+      generateFloor(1);
+      updateHud();
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
